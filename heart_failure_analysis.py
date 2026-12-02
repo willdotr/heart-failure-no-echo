@@ -259,6 +259,8 @@ def _(
     y_test,
     y_train,
 ):
+    # Logistic Regression: a simple, interpretable baseline that models death probability as a weighted sum of the predictors.
+    # Fit it on the labs-only features (no ejection fraction) and show its confusion matrix, ROC curve, and metrics on the test set.
     lr_labs = evaluate_model(
         "Logistic Regression (labs only)",
         LogisticRegression(max_iter=1000),
@@ -285,6 +287,7 @@ def _(
     y_test,
     y_train,
 ):
+    # Same Logistic Regression, but with ejection fraction added, so we can measure what the echo is worth.
     lr_echo = evaluate_model(
         "Logistic Regression (with echo)",
         LogisticRegression(max_iter=1000),
@@ -315,6 +318,7 @@ def _(
     y_test,
     y_train,
 ):
+    # Fit Random Forest on labs only and evaluate it on the test set with the same function, so models compare fairly.
     rf_labs = evaluate_model(
         "Random Forest (labs only)",
         RandomForestClassifier(n_estimators=300, random_state=42),
@@ -338,6 +342,7 @@ def _(
     y_test,
     y_train,
 ):
+    # Fit Random Forest with ejection fraction added to measure the echo gap for this model type.
     rf_echo = evaluate_model(
         "Random Forest (with echo)",
         RandomForestClassifier(n_estimators=300, random_state=42),
@@ -368,6 +373,7 @@ def _(
     y_test,
     y_train,
 ):
+    # Fit Gradient Boosting on labs only and evaluate it on the test set with the same function.
     gb_labs = evaluate_model(
         "Gradient Boosting (labs only)",
         GradientBoostingClassifier(random_state=42),
@@ -391,6 +397,7 @@ def _(
     y_test,
     y_train,
 ):
+    # Fit Gradient Boosting with ejection fraction added to measure the echo gap for this model type.
     gb_echo = evaluate_model(
         "Gradient Boosting (with echo)",
         GradientBoostingClassifier(random_state=42),
@@ -745,6 +752,7 @@ def _(
     moderate_patient,
     pd,
 ):
+    # Score the moderate-risk patient with the final labs-only model, then compare the 0.5 and selected-threshold decisions.
     moderate_probability = float(lr_labs_final["pipeline"].predict_proba(moderate_patient[labs_features])[0, 1])
     moderate_patient_prediction = pd.DataFrame([{
         "Probability of death": round(moderate_probability, 3),
