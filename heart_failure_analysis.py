@@ -440,8 +440,102 @@ def _(cv_summary, mo, pd):
 @app.cell
 def _(mo):
     mo.md("""
+    ### Best model choice
+
+    Random Forest (labs only) won the single test split (AUROC 0.783), but five-fold cross-validation showed that was partly luck (0.723 ± 0.098). Labs-only Logistic Regression had the best cross-validated AUROC among labs-only models (0.733 ± 0.076), with less variability. The 0.010 difference is well within one standard error (about 0.03–0.04), so we apply the one-standard-error rule and choose the simpler, more interpretable model: Logistic Regression (labs only). With-echo Random Forest (0.785) and Logistic Regression (0.782) are effectively tied as the overall best, and echo adds about 0.05 AUROC across all three model types.
+    """)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
     ## Threshold Selection
     """)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    At the default 0.5 threshold, labs-only Logistic Regression caught only 7 of 24 deaths (sensitivity 0.292). For a mortality screen, missing a death is worse than a false alarm, so we lower the threshold. To avoid tuning on the test set, we choose the threshold using cross-validated predictions on the **training set only**, then report final performance on the untouched test set. Our rule is to use the highest threshold that reaches at least 0.80 sensitivity in training cross-validation.
+    """)
+
+
+@app.cell
+def _(LogisticRegression, X_train_labs, mo, pd, plt, y_train):
+    from sklearn.model_selection import StratifiedKFold as ThresholdStratifiedKFold
+    from sklearn.model_selection import cross_val_predict
+    from sklearn.pipeline import Pipeline as ThresholdPipeline
+    from sklearn.preprocessing import StandardScaler as ThresholdStandardScaler
+
+    # Generate out-of-fold probabilities from training patients only; each patient
+    # is scored by a model that was not trained on that patient's record.
+    threshold_folds = ThresholdStratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    threshold_pipeline = ThresholdPipeline([
+        ("scaler", ThresholdStandardScaler()),
+        ("model", LogisticRegression(max_iter=1000)),
+    ])
+    training_probabilities = cross_val_predict(
+        threshold_pipeline, X_train_labs, y_train,
+        cv=threshold_folds, method="predict_proba",
+    )[:, 1]
+
+    # Scan fixed candidate thresholds and compare detection with false alarms.
+    threshold_rows = []
+    for candidate_threshold in (step / 100 for step in range(10, 71, 5)):
+        candidate_predictions = training_probabilities >= candidate_threshold
+        threshold_rows.append({
+            "Threshold": round(candidate_threshold, 2),
+            "Sensitivity": ((candidate_predictions) & (y_train.to_numpy() == 1)).sum() / (y_train == 1).sum(),
+            "Specificity": ((~candidate_predictions) & (y_train.to_numpy() == 0)).sum() / (y_train == 0).sum(),
+        })
+    threshold_table = pd.DataFrame(threshold_rows)
+    # Take the highest candidate that meets the predeclared sensitivity target.
+    chosen_threshold = round(float(threshold_table.loc[threshold_table["Sensitivity"] >= 0.80, "Threshold"].max()), 2)
+
+    threshold_figure, threshold_ax = plt.subplots(figsize=(7, 4))
+    threshold_ax.plot(threshold_table["Threshold"], threshold_table["Sensitivity"], marker="o", label="Sensitivity")
+    threshold_ax.plot(threshold_table["Threshold"], threshold_table["Specificity"], marker="o", label="Specificity")
+    threshold_ax.axvline(chosen_threshold, linestyle="--", color="black", label=f"Chosen: {chosen_threshold:.2f}")
+    threshold_ax.set(xlabel="Probability threshold", ylabel="Rate", ylim=(0, 1), title="Training cross-validation threshold selection")
+    threshold_ax.legend()
+    threshold_figure.tight_layout()
+    mo.vstack([mo.ui.table(threshold_table.round(3), pagination=False), threshold_figure])
+    return chosen_threshold, threshold_table
+
+
+@app.cell
+def _(LogisticRegression, X_test_labs, X_train_labs, chosen_threshold, evaluate_model, lr_labs, mo, pd, y_test, y_train):
+    # Refit on the full training set and evaluate once on the untouched test set.
+    lr_labs_final = evaluate_model(
+        "Logistic Regression (labs only, selected threshold)",
+        LogisticRegression(max_iter=1000),
+        X_train_labs, X_test_labs, y_train, y_test,
+        threshold=chosen_threshold,
+    )
+    threshold_comparison = pd.DataFrame([
+        {
+            "Threshold": threshold_value,
+            "Accuracy": result["accuracy"],
+            "Sensitivity": result["sensitivity"],
+            "Specificity": result["specificity"],
+            "AUROC": result["auroc"],
+        }
+        for threshold_value, result in ((0.5, lr_labs), (chosen_threshold, lr_labs_final))
+    ], index=["Default", "Selected"]).round(3)
+    mo.vstack([lr_labs_final["figure"], threshold_comparison])
+    return (lr_labs_final,)
+
+
+@app.cell
+def _(chosen_threshold, labs_features, lr_labs_final, mo, new_patient, pd):
+    # The fitted model gives one risk probability; the decision changes with the threshold.
+    final_patient_probability = float(lr_labs_final["pipeline"].predict_proba(new_patient[labs_features])[0, 1])
+    final_patient_prediction = pd.DataFrame([{
+        "Probability of death": round(final_patient_probability, 3),
+        "Prediction at 0.5": "Died" if final_patient_probability >= 0.5 else "Survived",
+        f"Prediction at {chosen_threshold:.2f}": "Died" if final_patient_probability >= chosen_threshold else "Survived",
+    }])
+    mo.ui.table(final_patient_prediction, pagination=False)
 
 
 @app.cell
