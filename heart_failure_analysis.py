@@ -796,5 +796,117 @@ def _(
     """)
 
 
+@app.cell
+def _(mo):
+    mo.md("""
+    ## Export Results for App
+    """)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    Export the analysis results to `results/model_results.json` so the app can display them without re-running the notebook.
+    """)
+
+
+@app.cell
+def _(
+    chosen_threshold,
+    cv_summary,
+    echo_features,
+    ef_gap_summary,
+    evaluation_summary,
+    gb_echo,
+    gb_labs,
+    labs_features,
+    lr_echo,
+    lr_labs,
+    lr_labs_final,
+    moderate_patient,
+    new_patient,
+    rf_echo,
+    rf_labs,
+    rule_out_summary,
+    threshold_table,
+):
+    import json
+    from pathlib import Path
+
+    # Recursively convert NumPy and pandas values to JSON-safe Python types.
+    # Rounding makes the exported numbers compact and consistent for the app.
+    def json_ready(value):
+        if isinstance(value, dict):
+            return {str(key): json_ready(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [json_ready(item) for item in value]
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float):
+            return round(value, 4)
+        if hasattr(value, "tolist"):
+            return json_ready(value.tolist())
+        if hasattr(value, "item"):
+            return json_ready(value.item())
+        return value
+
+    export_models = [lr_labs, lr_echo, rf_labs, rf_echo, gb_labs, gb_echo, lr_labs_final]
+    final_scaler = lr_labs_final["pipeline"].named_steps["scaler"]
+    final_logistic_regression = lr_labs_final["pipeline"].named_steps["model"]
+    # Save fitted parameters so the app can reproduce the final risk score.
+    export_payload = {
+        "research_question": "How accurately can routine blood work and basic patient info (serum creatinine, serum sodium, CPK, platelets, anaemia, age, sex) predict death in heart failure patients when ejection fraction isn't available?",
+        "test_summary": evaluation_summary.to_dict(orient="records"),
+        "cv_summary": cv_summary.to_dict(orient="records"),
+        "ef_gap_summary": ef_gap_summary.to_dict(orient="records"),
+        "chosen_threshold": chosen_threshold,
+        "threshold_table": threshold_table.to_dict(orient="records"),
+        "roc_curves": [
+            {"name": result["name"], "fpr": result["fpr"], "tpr": result["tpr"], "auroc": result["auroc"]}
+            for result in export_models
+        ],
+        "confusion_matrices": [
+            {"name": lr_labs["name"], "threshold": 0.5, "matrix": lr_labs["confusion_matrix"]},
+            {"name": lr_labs_final["name"], "threshold": chosen_threshold, "matrix": lr_labs_final["confusion_matrix"]},
+        ],
+        "rule_out_summary": rule_out_summary.to_dict(orient="records"),
+        "final_model": {
+            "labs_features": labs_features,
+            "scaler_mean": final_scaler.mean_,
+            "scaler_scale": final_scaler.scale_,
+            "coef": final_logistic_regression.coef_,
+            "intercept": final_logistic_regression.intercept_,
+        },
+        "example_patients": [
+            {
+                "name": "Higher-risk patient",
+                "values": new_patient[echo_features].to_dict(orient="records")[0],
+                "probability_of_death": lr_labs_final["pipeline"].predict_proba(new_patient[labs_features])[0, 1],
+            },
+            {
+                "name": "Moderate-risk patient",
+                "values": moderate_patient[echo_features].to_dict(orient="records")[0],
+                "probability_of_death": lr_labs_final["pipeline"].predict_proba(moderate_patient[labs_features])[0, 1],
+            },
+        ],
+    }
+    results_dir = Path("results")
+    results_dir.mkdir(parents=True, exist_ok=True)
+    results_file = results_dir / "model_results.json"
+    results_file.write_text(json.dumps(json_ready(export_payload), indent=2, allow_nan=False), encoding="utf-8")
+    return (results_file,)
+
+
+@app.cell
+def _(mo, results_file):
+    import json as results_json
+
+    # Reading the export back verifies that it is valid JSON for the app.
+    exported_results = results_json.loads(results_file.read_text(encoding="utf-8"))
+    mo.md("Exported top-level keys: " + ", ".join(f"`{key}`" for key in exported_results))
+
+
 if __name__ == "__main__":
     app.run()
