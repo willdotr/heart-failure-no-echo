@@ -198,7 +198,7 @@
         </table></div>
       </div>
       <div style="display:grid;gap:16px;align-content:start">
-        <div class="callout"><b>We dropped <code>time</code>.</b> It's the follow-up length, and patients who died have short follow-up <i>because</i> they died. Keeping it leaks the outcome and pushes accuracy above 90%, which would be fake.</div>
+        <div class="callout"><b>We dropped <code>time</code>.</b> It's the follow-up length, and patients who died have short follow-up <i>because</i> they died. Keeping it leaks the outcome. In our check it raised AUROC from about 0.73 to 0.86, an improvement that wouldn't exist for a new patient.</div>
         <div class="card"><h3>Not used</h3><p class="muted"><code>diabetes</code>, <code>high_blood_pressure</code>, and <code>smoking</code> were left out to keep the question focused on what a blood panel plus age and sex can tell you.</p></div>
         <div class="card"><h3>Data quirks</h3><p class="muted"><code>platelets = 263358.03</code> repeats many times and <code>age = 60.667</code> appears twice, likely values the original researchers filled in. We kept them as-is.</p></div>
       </div>
