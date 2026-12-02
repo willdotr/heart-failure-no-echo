@@ -176,6 +176,8 @@ def _(mo):
 
 @app.cell
 def _(plt):
+    from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+    from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import accuracy_score, confusion_matrix, roc_auc_score, roc_curve
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
@@ -209,7 +211,8 @@ def _(plt):
         matrix_ax.set_title("Confusion matrix")
         for row in range(2):
             for col in range(2):
-                matrix_ax.text(col, row, matrix[row, col], ha="center", va="center")
+                cell_color = "white" if matrix[row, col] > matrix.max() / 2 else "black"
+                matrix_ax.text(col, row, matrix[row, col], ha="center", va="center", color=cell_color)
         roc_ax.plot(fpr, tpr, label=f"AUROC = {auroc:.3f}")
         roc_ax.plot([0, 1], [0, 1], "--", color="gray", label="Coin flip (0.5)")
         roc_ax.set(xlabel="False positive rate", ylabel="True positive rate", title="ROC curve")
@@ -230,13 +233,11 @@ def _(plt):
             "figure": figure,
         }
 
-    return (evaluate_model,)
+    return GradientBoostingClassifier, LogisticRegression, RandomForestClassifier, evaluate_model
 
 
 @app.cell
-def _(X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
-    from sklearn.linear_model import LogisticRegression
-
+def _(LogisticRegression, X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
     lr_labs = evaluate_model(
         "Logistic Regression (labs only)",
         LogisticRegression(max_iter=1000),
@@ -253,10 +254,121 @@ def _(X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
 
 
 @app.cell
+def _(LogisticRegression, X_test_echo, X_train_echo, evaluate_model, mo, pd, y_test, y_train):
+    lr_echo = evaluate_model(
+        "Logistic Regression (with echo)",
+        LogisticRegression(max_iter=1000),
+        X_train_echo, X_test_echo, y_train, y_test,
+    )
+    lr_echo_metrics = pd.DataFrame(
+        [{metric: round(lr_echo[metric], 3) for metric in ("accuracy", "sensitivity", "specificity", "auroc")}]
+    )
+    mo.vstack([lr_echo["figure"], lr_echo_metrics])
+    return (lr_echo,)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    **Random Forest** combines votes from many decision trees. This can capture non-linear patterns and interactions between patient features.
+    """)
+
+
+@app.cell
+def _(RandomForestClassifier, X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
+    rf_labs = evaluate_model(
+        "Random Forest (labs only)",
+        RandomForestClassifier(n_estimators=300, random_state=42),
+        X_train_labs, X_test_labs, y_train, y_test,
+    )
+    rf_labs_metrics = pd.DataFrame(
+        [{metric: round(rf_labs[metric], 3) for metric in ("accuracy", "sensitivity", "specificity", "auroc")}]
+    )
+    mo.vstack([rf_labs["figure"], rf_labs_metrics])
+    return (rf_labs,)
+
+
+@app.cell
+def _(RandomForestClassifier, X_test_echo, X_train_echo, evaluate_model, mo, pd, y_test, y_train):
+    rf_echo = evaluate_model(
+        "Random Forest (with echo)",
+        RandomForestClassifier(n_estimators=300, random_state=42),
+        X_train_echo, X_test_echo, y_train, y_test,
+    )
+    rf_echo_metrics = pd.DataFrame(
+        [{metric: round(rf_echo[metric], 3) for metric in ("accuracy", "sensitivity", "specificity", "auroc")}]
+    )
+    mo.vstack([rf_echo["figure"], rf_echo_metrics])
+    return (rf_echo,)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    **Gradient Boosting** builds trees one after another, with each new tree correcting mistakes made by the earlier trees.
+    """)
+
+
+@app.cell
+def _(GradientBoostingClassifier, X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
+    gb_labs = evaluate_model(
+        "Gradient Boosting (labs only)",
+        GradientBoostingClassifier(random_state=42),
+        X_train_labs, X_test_labs, y_train, y_test,
+    )
+    gb_labs_metrics = pd.DataFrame(
+        [{metric: round(gb_labs[metric], 3) for metric in ("accuracy", "sensitivity", "specificity", "auroc")}]
+    )
+    mo.vstack([gb_labs["figure"], gb_labs_metrics])
+    return (gb_labs,)
+
+
+@app.cell
+def _(GradientBoostingClassifier, X_test_echo, X_train_echo, evaluate_model, mo, pd, y_test, y_train):
+    gb_echo = evaluate_model(
+        "Gradient Boosting (with echo)",
+        GradientBoostingClassifier(random_state=42),
+        X_train_echo, X_test_echo, y_train, y_test,
+    )
+    gb_echo_metrics = pd.DataFrame(
+        [{metric: round(gb_echo[metric], 3) for metric in ("accuracy", "sensitivity", "specificity", "auroc")}]
+    )
+    mo.vstack([gb_echo["figure"], gb_echo_metrics])
+    return (gb_echo,)
+
+
+@app.cell
 def _(mo):
     mo.md("""
     ## Model Evaluation
     """)
+
+
+@app.cell
+def _(gb_echo, gb_labs, lr_echo, lr_labs, mo, pd, rf_echo, rf_labs):
+    # One table makes it easier to compare all models and feature sets side by side.
+    model_results = [
+        (lr_labs, "Logistic Regression", "Labs only"),
+        (lr_echo, "Logistic Regression", "With echo"),
+        (rf_labs, "Random Forest", "Labs only"),
+        (rf_echo, "Random Forest", "With echo"),
+        (gb_labs, "Gradient Boosting", "Labs only"),
+        (gb_echo, "Gradient Boosting", "With echo"),
+    ]
+    evaluation_summary = pd.DataFrame([
+        {
+            "Model": model_name,
+            "Feature set": feature_set,
+            "Accuracy": result["accuracy"],
+            "Sensitivity": result["sensitivity"],
+            "Specificity": result["specificity"],
+            "AUROC": result["auroc"],
+        }
+        for result, model_name, feature_set in model_results
+    ])
+    evaluation_summary = evaluation_summary.round(3).sort_values("AUROC", ascending=False).reset_index(drop=True)
+    mo.ui.table(evaluation_summary, pagination=False)
+    return (evaluation_summary,)
 
 
 @app.cell
