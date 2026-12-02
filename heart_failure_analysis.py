@@ -136,7 +136,14 @@ def _(X_all, echo_features, labs_features, y):
     X_test_labs = X_test_all[labs_features]
     X_train_echo = X_train_all[echo_features]
     X_test_echo = X_test_all[echo_features]
-    return X_train_labs, X_test_labs, X_train_echo, X_test_echo, y_train, y_test
+    return (
+        X_test_echo,
+        X_test_labs,
+        X_train_echo,
+        X_train_labs,
+        y_test,
+        y_train,
+    )
 
 
 @app.cell
@@ -233,11 +240,25 @@ def _(plt):
             "figure": figure,
         }
 
-    return GradientBoostingClassifier, LogisticRegression, RandomForestClassifier, evaluate_model
+    return (
+        GradientBoostingClassifier,
+        LogisticRegression,
+        RandomForestClassifier,
+        evaluate_model,
+    )
 
 
 @app.cell
-def _(LogisticRegression, X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
+def _(
+    LogisticRegression,
+    X_test_labs,
+    X_train_labs,
+    evaluate_model,
+    mo,
+    pd,
+    y_test,
+    y_train,
+):
     lr_labs = evaluate_model(
         "Logistic Regression (labs only)",
         LogisticRegression(max_iter=1000),
@@ -254,7 +275,16 @@ def _(LogisticRegression, X_test_labs, X_train_labs, evaluate_model, mo, pd, y_t
 
 
 @app.cell
-def _(LogisticRegression, X_test_echo, X_train_echo, evaluate_model, mo, pd, y_test, y_train):
+def _(
+    LogisticRegression,
+    X_test_echo,
+    X_train_echo,
+    evaluate_model,
+    mo,
+    pd,
+    y_test,
+    y_train,
+):
     lr_echo = evaluate_model(
         "Logistic Regression (with echo)",
         LogisticRegression(max_iter=1000),
@@ -275,7 +305,16 @@ def _(mo):
 
 
 @app.cell
-def _(RandomForestClassifier, X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
+def _(
+    RandomForestClassifier,
+    X_test_labs,
+    X_train_labs,
+    evaluate_model,
+    mo,
+    pd,
+    y_test,
+    y_train,
+):
     rf_labs = evaluate_model(
         "Random Forest (labs only)",
         RandomForestClassifier(n_estimators=300, random_state=42),
@@ -289,7 +328,16 @@ def _(RandomForestClassifier, X_test_labs, X_train_labs, evaluate_model, mo, pd,
 
 
 @app.cell
-def _(RandomForestClassifier, X_test_echo, X_train_echo, evaluate_model, mo, pd, y_test, y_train):
+def _(
+    RandomForestClassifier,
+    X_test_echo,
+    X_train_echo,
+    evaluate_model,
+    mo,
+    pd,
+    y_test,
+    y_train,
+):
     rf_echo = evaluate_model(
         "Random Forest (with echo)",
         RandomForestClassifier(n_estimators=300, random_state=42),
@@ -310,7 +358,16 @@ def _(mo):
 
 
 @app.cell
-def _(GradientBoostingClassifier, X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
+def _(
+    GradientBoostingClassifier,
+    X_test_labs,
+    X_train_labs,
+    evaluate_model,
+    mo,
+    pd,
+    y_test,
+    y_train,
+):
     gb_labs = evaluate_model(
         "Gradient Boosting (labs only)",
         GradientBoostingClassifier(random_state=42),
@@ -324,7 +381,16 @@ def _(GradientBoostingClassifier, X_test_labs, X_train_labs, evaluate_model, mo,
 
 
 @app.cell
-def _(GradientBoostingClassifier, X_test_echo, X_train_echo, evaluate_model, mo, pd, y_test, y_train):
+def _(
+    GradientBoostingClassifier,
+    X_test_echo,
+    X_train_echo,
+    evaluate_model,
+    mo,
+    pd,
+    y_test,
+    y_train,
+):
     gb_echo = evaluate_model(
         "Gradient Boosting (with echo)",
         GradientBoostingClassifier(random_state=42),
@@ -368,7 +434,6 @@ def _(gb_echo, gb_labs, lr_echo, lr_labs, mo, pd, rf_echo, rf_labs):
     ])
     evaluation_summary = evaluation_summary.round(3).sort_values("AUROC", ascending=False).reset_index(drop=True)
     mo.ui.table(evaluation_summary, pagination=False)
-    return (evaluation_summary,)
 
 
 @app.cell
@@ -386,7 +451,17 @@ def _(mo):
 
 
 @app.cell
-def _(GradientBoostingClassifier, LogisticRegression, RandomForestClassifier, X_all, echo_features, labs_features, mo, pd, y):
+def _(
+    GradientBoostingClassifier,
+    LogisticRegression,
+    RandomForestClassifier,
+    X_all,
+    echo_features,
+    labs_features,
+    mo,
+    pd,
+    y,
+):
     from sklearn.model_selection import StratifiedKFold, cross_val_score
     from sklearn.pipeline import Pipeline as CVPipeline
     from sklearn.preprocessing import StandardScaler as CVStandardScaler
@@ -500,11 +575,22 @@ def _(LogisticRegression, X_train_labs, mo, pd, plt, y_train):
     threshold_ax.legend()
     threshold_figure.tight_layout()
     mo.vstack([mo.ui.table(threshold_table.round(3), pagination=False), threshold_figure])
-    return chosen_threshold, threshold_table
+    return (chosen_threshold,)
 
 
 @app.cell
-def _(LogisticRegression, X_test_labs, X_train_labs, chosen_threshold, evaluate_model, lr_labs, mo, pd, y_test, y_train):
+def _(
+    LogisticRegression,
+    X_test_labs,
+    X_train_labs,
+    chosen_threshold,
+    evaluate_model,
+    lr_labs,
+    mo,
+    pd,
+    y_test,
+    y_train,
+):
     # Refit on the full training set and evaluate once on the untouched test set.
     lr_labs_final = evaluate_model(
         "Logistic Regression (labs only, selected threshold)",
@@ -523,7 +609,35 @@ def _(LogisticRegression, X_test_labs, X_train_labs, chosen_threshold, evaluate_
         for threshold_value, result in ((0.5, lr_labs), (chosen_threshold, lr_labs_final))
     ], index=["Default", "Selected"]).round(3)
     mo.vstack([lr_labs_final["figure"], threshold_comparison])
-    return (lr_labs_final,)
+    return lr_labs_final, threshold_comparison
+
+
+@app.cell
+def _(lr_labs_final, mo, pd, y_test):
+    # Count who would receive follow-up and how reliable a negative screen is.
+    rule_out_matrix = lr_labs_final["confusion_matrix"]
+    rule_out_tn, rule_out_fp, rule_out_fn, rule_out_tp = rule_out_matrix.ravel()
+    rule_out_flagged = int(rule_out_fp + rule_out_tp)
+    rule_out_cleared = int(rule_out_tn + rule_out_fn)
+    rule_out_npv = rule_out_tn / rule_out_cleared
+    rule_out_summary = pd.DataFrame([{
+        "Test patients": len(y_test),
+        "Flagged": rule_out_flagged,
+        "Cleared": rule_out_cleared,
+        "Negative predictive value": round(rule_out_npv, 3),
+    }])
+    mo.ui.table(rule_out_summary, pagination=False)
+    return (rule_out_summary,)
+
+
+@app.cell
+def _(chosen_threshold, lr_labs_final, mo, rule_out_summary):
+    rule_out_npv_display = rule_out_summary.loc[0, "Negative predictive value"]
+    mo.md(f"""
+    At the selected threshold of {chosen_threshold:.2f}, the model catches most deaths (test sensitivity {lr_labs_final['sensitivity']:.3f}) at the cost of many false alarms (test specificity {lr_labs_final['specificity']:.3f}). It therefore works best as a rule-out tool: among patients it clears, the share who survived is {rule_out_npv_display:.3f} (negative predictive value). Scarce echocardiogram and follow-up resources can be focused on flagged patients.
+
+    We set the rule of at least 0.80 sensitivity using training data before viewing test results and did not change it afterward, to avoid tuning on the test set.
+    """)
 
 
 @app.cell
@@ -569,7 +683,19 @@ def _(pd):
 
 
 @app.cell
-def _(echo_features, gb_echo, gb_labs, labs_features, lr_echo, lr_labs, mo, new_patient, pd, rf_echo, rf_labs):
+def _(
+    echo_features,
+    gb_echo,
+    gb_labs,
+    labs_features,
+    lr_echo,
+    lr_labs,
+    mo,
+    new_patient,
+    pd,
+    rf_echo,
+    rf_labs,
+):
     # Each pipeline receives the same feature columns and order used to fit it.
     # Labs-only models exclude ejection fraction; echo models include it.
     patient_model_results = [
@@ -591,13 +717,82 @@ def _(echo_features, gb_echo, gb_labs, labs_features, lr_echo, lr_labs, mo, new_
         })
     new_patient_predictions = pd.DataFrame(patient_rows)
     mo.ui.table(new_patient_predictions, pagination=False)
-    return (new_patient_predictions,)
+
+
+@app.cell
+def _(pd):
+    # This made-up, moderate-risk patient is designed to show how lowering the threshold changes a decision.
+    moderate_patient = pd.DataFrame([{
+        "age": 65,
+        "anaemia": 1,
+        "creatinine_phosphokinase": 250,
+        "platelets": 250000,
+        "serum_creatinine": 1.3,
+        "serum_sodium": 136,
+        "sex": 1,
+        "ejection_fraction": 40,
+    }])
+    return (moderate_patient,)
+
+
+@app.cell
+def _(
+    chosen_threshold,
+    labs_features,
+    lr_labs_final,
+    mo,
+    moderate_patient,
+    pd,
+):
+    moderate_probability = float(lr_labs_final["pipeline"].predict_proba(moderate_patient[labs_features])[0, 1])
+    moderate_patient_prediction = pd.DataFrame([{
+        "Probability of death": round(moderate_probability, 3),
+        "Prediction at 0.5": "Died" if moderate_probability >= 0.5 else "Survived",
+        f"Prediction at {chosen_threshold:.2f}": "Died" if moderate_probability >= chosen_threshold else "Survived",
+    }])
+    mo.ui.table(moderate_patient_prediction, pagination=False)
+    return (moderate_patient_prediction,)
+
+
+@app.cell
+def _(chosen_threshold, mo, moderate_patient_prediction, threshold_comparison):
+    moderate_display_probability = moderate_patient_prediction.loc[0, "Probability of death"]
+    moderate_default_threshold = threshold_comparison.loc["Default", "Threshold"]
+    mo.md(f"""
+    This patient's predicted death probability is {moderate_display_probability:.3f}. The default {moderate_default_threshold:.3f} threshold would clear this patient, while our selected {chosen_threshold:.3f} threshold flags them. This is exactly the type of patient the lower threshold is designed to catch.
+    """)
 
 
 @app.cell
 def _(mo):
     mo.md("""
     ## Conclusion
+    """)
+
+
+@app.cell
+def _(
+    chosen_threshold,
+    cv_summary,
+    ef_gap_summary,
+    lr_labs,
+    lr_labs_final,
+    mo,
+    y,
+    y_test,
+):
+    conclusion_labs_cv = cv_summary.loc[
+        (cv_summary["Model"] == "Logistic Regression") & (cv_summary["Feature set"] == "Labs only")
+    ].iloc[0]
+    conclusion_ef_gaps = ef_gap_summary["EF gap (echo minus labs)"]
+    mo.md(f"""
+    **Research question:** How accurately can routine blood work and basic patient info (serum creatinine, serum sodium, CPK, platelets, anaemia, age, sex) predict death in heart failure patients when ejection fraction isn't available?
+
+    Labs-only models predict mortality well above chance: Logistic Regression's five-fold CV AUROC was {conclusion_labs_cv['CV AUROC mean']:.3f} ± {conclusion_labs_cv['CV AUROC std']:.3f}. Adding ejection fraction improved CV AUROC by {conclusion_ef_gaps.iloc[0]:.3f}, {conclusion_ef_gaps.iloc[1]:.3f}, and {conclusion_ef_gaps.iloc[2]:.3f} for Logistic Regression, Random Forest, and Gradient Boosting, respectively—about {conclusion_ef_gaps.mean():.3f} on average. Labs are a usable fallback, not a full replacement for an echocardiogram.
+
+    We chose labs-only Logistic Regression because it had the best labs-only CV AUROC, lower variability, and is interpretable. The small CV difference from Random Forest falls within one standard error, supporting the simpler model under the one-standard-error rule. At the default threshold its test sensitivity was {lr_labs['sensitivity']:.3f}; at the training-selected threshold of {chosen_threshold:.2f}, test sensitivity was {lr_labs_final['sensitivity']:.3f} and specificity was {lr_labs_final['specificity']:.3f}. The lower threshold supports a rule-out screen that directs follow-up toward flagged patients.
+
+    **Limitations:** Only {len(y)} patients from one region in 2015; a small test set of {len(y_test)} patients with {int(y_test.sum())} deaths; some values appear to be filled-in averages; and no external validation on patients from a different hospital.
     """)
 
 
