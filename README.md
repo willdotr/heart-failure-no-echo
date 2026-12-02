@@ -1,6 +1,6 @@
 # Can a Blood Panel Stand in for an Echocardiogram?
  
-**CAI 5735 Final Project**
+**CAI5735 Final Project**
 **Group members:** Cristobal Gonzalez, Edgar Ocasio-Arce, Willie Robinson
  
 | | |
@@ -70,7 +70,7 @@ The last notebook cell re-exports `results/model_results.json`.
 python -m http.server
 ```
  
-Then open http://localhost:8000. (Opening `index.html` directly from disk won't work, because the browser blocks loading the JSON file.)
+Then open http://localhost:8000. (If you try opening `index.html` directly from disk it won't work. Because the browser blocks loading the JSON file.)
  
 ## Limitations
  
