@@ -359,10 +359,10 @@ def _(gb_echo, gb_labs, lr_echo, lr_labs, mo, pd, rf_echo, rf_labs):
         {
             "Model": model_name,
             "Feature set": feature_set,
-            "Accuracy": result["accuracy"],
+            "AUROC": result["auroc"],
             "Sensitivity": result["sensitivity"],
             "Specificity": result["specificity"],
-            "AUROC": result["auroc"],
+            "Accuracy": result["accuracy"],
         }
         for result, model_name, feature_set in model_results
     ])
@@ -390,6 +390,55 @@ def _(mo):
     mo.md("""
     ## Classifying a New Patient
     """)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    We demonstrate each fitted model on a hypothetical new patient who was not in the dataset. Labs-only models ignore ejection fraction, while the echo models use it.
+    """)
+
+
+@app.cell
+def _(pd):
+    # These are realistic but made-up values for a higher-risk patient.
+    new_patient = pd.DataFrame([{
+        "age": 65,
+        "anaemia": 1,
+        "creatinine_phosphokinase": 250,
+        "platelets": 250000,
+        "serum_creatinine": 1.8,
+        "serum_sodium": 132,
+        "sex": 1,
+        "ejection_fraction": 30,
+    }])
+    return (new_patient,)
+
+
+@app.cell
+def _(echo_features, gb_echo, gb_labs, labs_features, lr_echo, lr_labs, mo, new_patient, pd, rf_echo, rf_labs):
+    # Each pipeline receives the same feature columns and order used to fit it.
+    # Labs-only models exclude ejection fraction; echo models include it.
+    patient_model_results = [
+        (lr_labs, "Logistic Regression", "Labs only", labs_features),
+        (lr_echo, "Logistic Regression", "With echo", echo_features),
+        (rf_labs, "Random Forest", "Labs only", labs_features),
+        (rf_echo, "Random Forest", "With echo", echo_features),
+        (gb_labs, "Gradient Boosting", "Labs only", labs_features),
+        (gb_echo, "Gradient Boosting", "With echo", echo_features),
+    ]
+    patient_rows = []
+    for result, model_name, feature_set, features in patient_model_results:
+        probability = result["pipeline"].predict_proba(new_patient[features])[0, 1]
+        patient_rows.append({
+            "Model": model_name,
+            "Feature set": feature_set,
+            "Probability of death": round(float(probability), 3),
+            "Prediction at 0.5 threshold": "Died" if probability >= 0.5 else "Survived",
+        })
+    new_patient_predictions = pd.DataFrame(patient_rows)
+    mo.ui.table(new_patient_predictions, pagination=False)
+    return (new_patient_predictions,)
 
 
 @app.cell
