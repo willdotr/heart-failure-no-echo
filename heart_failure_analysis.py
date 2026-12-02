@@ -11,7 +11,7 @@ def _(mo):
 
     Group members: Cristobal Gonzalez, Edgar Ocasio-Arce, Willie Robinson
 
-    GitHub repository: [link to be added]
+    GitHub repository: https://github.com/willdotr/heart-failure-no-echo
     """)
 
 
@@ -434,6 +434,7 @@ def _(gb_echo, gb_labs, lr_echo, lr_labs, mo, pd, rf_echo, rf_labs):
     ])
     evaluation_summary = evaluation_summary.round(3).sort_values("AUROC", ascending=False).reset_index(drop=True)
     mo.ui.table(evaluation_summary, pagination=False)
+    return (evaluation_summary,)
 
 
 @app.cell
@@ -575,7 +576,7 @@ def _(LogisticRegression, X_train_labs, mo, pd, plt, y_train):
     threshold_ax.legend()
     threshold_figure.tight_layout()
     mo.vstack([mo.ui.table(threshold_table.round(3), pagination=False), threshold_figure])
-    return (chosen_threshold,)
+    return chosen_threshold, threshold_table
 
 
 @app.cell
