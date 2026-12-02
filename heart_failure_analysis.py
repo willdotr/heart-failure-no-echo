@@ -381,6 +381,65 @@ def _(mo):
 @app.cell
 def _(mo):
     mo.md("""
+    The test set has only 75 patients, including 24 deaths, so one train/test split can be lucky or unlucky. Five-fold stratified cross-validation divides all 299 patients into five groups, trains on four and tests on one, then rotates through all five groups and averages the scores. This helps us judge whether the model ranking and the difference between echo and labs-only results are consistent or may reflect noise from one split.
+    """)
+
+
+@app.cell
+def _(GradientBoostingClassifier, LogisticRegression, RandomForestClassifier, X_all, echo_features, labs_features, mo, pd, y):
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
+    from sklearn.pipeline import Pipeline as CVPipeline
+    from sklearn.preprocessing import StandardScaler as CVStandardScaler
+
+    # Reuse the same shuffled, stratified folds for a fair comparison across models.
+    cv_folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    cv_models = [
+        ("Logistic Regression", LogisticRegression(max_iter=1000)),
+        ("Random Forest", RandomForestClassifier(n_estimators=300, random_state=42)),
+        ("Gradient Boosting", GradientBoostingClassifier(random_state=42)),
+    ]
+    cv_feature_sets = [("Labs only", labs_features), ("With echo", echo_features)]
+    cv_rows = []
+    for cv_model_name, cv_estimator in cv_models:
+        for cv_set_name, cv_features in cv_feature_sets:
+            # Fit scaling inside each fold so its test group does not influence training.
+            cv_pipeline = CVPipeline([("scaler", CVStandardScaler()), ("model", cv_estimator)])
+            cv_scores = cross_val_score(
+                cv_pipeline, X_all[cv_features], y, cv=cv_folds, scoring="roc_auc"
+            )
+            cv_rows.append({
+                "Model": cv_model_name,
+                "Feature set": cv_set_name,
+                "CV AUROC mean": round(cv_scores.mean(), 3),
+                "CV AUROC std": round(cv_scores.std(), 3),
+            })
+    cv_summary = pd.DataFrame(cv_rows).sort_values("CV AUROC mean", ascending=False).reset_index(drop=True)
+    mo.ui.table(cv_summary, pagination=False)
+    return (cv_summary,)
+
+
+@app.cell
+def _(cv_summary, mo, pd):
+    # The echo-minus-labs AUROC gap directly addresses the research question.
+    ef_gap_rows = []
+    for ef_model_name in ("Logistic Regression", "Random Forest", "Gradient Boosting"):
+        ef_model_scores = cv_summary.loc[cv_summary["Model"] == ef_model_name].set_index("Feature set")
+        ef_labs_score = ef_model_scores.loc["Labs only", "CV AUROC mean"]
+        ef_echo_score = ef_model_scores.loc["With echo", "CV AUROC mean"]
+        ef_gap_rows.append({
+            "Model": ef_model_name,
+            "Labs-only CV AUROC": ef_labs_score,
+            "With-echo CV AUROC": ef_echo_score,
+            "EF gap (echo minus labs)": round(ef_echo_score - ef_labs_score, 3),
+        })
+    ef_gap_summary = pd.DataFrame(ef_gap_rows).round(3)
+    mo.ui.table(ef_gap_summary, pagination=False)
+    return (ef_gap_summary,)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
     ## Threshold Selection
     """)
 
