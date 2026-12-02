@@ -162,6 +162,99 @@ def _(mo):
 @app.cell
 def _(mo):
     mo.md("""
+    **How we evaluate a model**
+
+    - **Confusion matrix:** counts of correct and incorrect predictions.
+    - **Accuracy:** the share of all predictions that were correct.
+    - **Sensitivity (recall for `DEATH_EVENT = 1`):** of patients who died, how many the model caught.
+    - **Specificity:** of patients who survived, how many the model correctly cleared.
+    - **ROC curve and AUROC:** how well the model ranks high-risk patients above low-risk patients across all thresholds. An AUROC of 0.5 is like a coin flip; 1.0 is perfect.
+
+    For a mortality screen, missing a death (a false negative) is worse than a false alarm, so sensitivity matters most.
+    """)
+
+
+@app.cell
+def _(plt):
+    from sklearn.metrics import accuracy_score, confusion_matrix, roc_auc_score, roc_curve
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    def evaluate_model(name, model, X_train, X_test, y_train, y_test, threshold=0.5):
+        # Scale predictors within the pipeline to avoid fitting the scaler on test data.
+        # Scaling helps Logistic Regression and KNN and is harmless for tree models.
+        fitted_pipeline = Pipeline([("scaler", StandardScaler()), ("model", model)])
+        fitted_pipeline.fit(X_train, y_train)
+
+        # Convert death probabilities into labels at the requested threshold.
+        probabilities = fitted_pipeline.predict_proba(X_test)[:, 1]
+        predictions = (probabilities >= threshold).astype(int)
+
+        # Count each outcome and calculate threshold-based and ranking metrics.
+        matrix = confusion_matrix(y_test, predictions, labels=[0, 1])
+        tn, fp, fn, tp = matrix.ravel()
+        accuracy = accuracy_score(y_test, predictions)
+        sensitivity = tp / (tp + fn)
+        specificity = tn / (tn + fp)
+        fpr, tpr, _ = roc_curve(y_test, probabilities)
+        auroc = roc_auc_score(y_test, probabilities)
+
+        # Show the confusion matrix and the full-threshold ROC curve together.
+        figure, (matrix_ax, roc_ax) = plt.subplots(1, 2, figsize=(11, 4))
+        matrix_ax.imshow(matrix, cmap="Blues")
+        matrix_ax.set_xticks([0, 1], labels=["Survived (0)", "Died (1)"])
+        matrix_ax.set_yticks([0, 1], labels=["Survived (0)", "Died (1)"])
+        matrix_ax.set_xlabel("Predicted")
+        matrix_ax.set_ylabel("Actual")
+        matrix_ax.set_title("Confusion matrix")
+        for row in range(2):
+            for col in range(2):
+                matrix_ax.text(col, row, matrix[row, col], ha="center", va="center")
+        roc_ax.plot(fpr, tpr, label=f"AUROC = {auroc:.3f}")
+        roc_ax.plot([0, 1], [0, 1], "--", color="gray", label="Coin flip (0.5)")
+        roc_ax.set(xlabel="False positive rate", ylabel="True positive rate", title="ROC curve")
+        roc_ax.legend()
+        figure.suptitle(name)
+        figure.tight_layout()
+
+        return {
+            "name": name,
+            "pipeline": fitted_pipeline,
+            "confusion_matrix": matrix,
+            "accuracy": accuracy,
+            "sensitivity": sensitivity,
+            "specificity": specificity,
+            "fpr": fpr,
+            "tpr": tpr,
+            "auroc": auroc,
+            "figure": figure,
+        }
+
+    return (evaluate_model,)
+
+
+@app.cell
+def _(X_test_labs, X_train_labs, evaluate_model, mo, pd, y_test, y_train):
+    from sklearn.linear_model import LogisticRegression
+
+    lr_labs = evaluate_model(
+        "Logistic Regression (labs only)",
+        LogisticRegression(max_iter=1000),
+        X_train_labs,
+        X_test_labs,
+        y_train,
+        y_test,
+    )
+    lr_labs_metrics = pd.DataFrame(
+        [{metric: round(lr_labs[metric], 3) for metric in ("accuracy", "sensitivity", "specificity", "auroc")}]
+    )
+    mo.vstack([lr_labs["figure"], lr_labs_metrics])
+    return (lr_labs,)
+
+
+@app.cell
+def _(mo):
+    mo.md("""
     ## Model Evaluation
     """)
 
