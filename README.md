@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | Interactive app | https://willdotr.github.io/heart-failure-no-echo/ |
-| Video walkthrough | **paste YouTube link when ready** |
+| Video walkthrough | https://youtu.be/3C0-hfi_p-4 |
 | Repository | https://github.com/willdotr/heart-failure-no-echo |
  
 ## Research question
